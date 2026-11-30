@@ -1,17 +1,39 @@
 # OpenShift Tests Extension (OTE)
 
+## Overview
+
 This directory contains a separate Go module that builds the OTE binary
 (`cluster-capi-operator-tests-ext`). The binary is embedded gzipped in the
 operator image at `/usr/bin/cluster-capi-operator-tests-ext.gz` and used by
 `openshift-tests` to discover and run e2e tests as part of the OpenShift test
 infrastructure.
 
-## Adding a test to OTE
+It is a *separate module* (`github.com/openshift/cluster-capi-operator/openshift-tests-extension`)
+rather than part of the root module, so the OTE library never enters the
+operator's own module graph — the root `go.mod` does not require
+`openshift-tests-extension` at all. It consumes the e2e suites through a
+`replace github.com/openshift/cluster-capi-operator/e2e => ../e2e` directive,
+which means the tests it exposes are exactly the Ginkgo specs compiled into
+`e2e/` — nothing is duplicated here.
 
-Whether a test file is visible to OTE depends entirely on its file suffix:
+## Interface
+
+- [cmd](./cmd/README.md) — `main()`: registers the `cluster-capi-operator` extension, the three `capio/*` suites, and the OTE default commands
+- Build target: `make bin/cluster-capi-operator-tests-ext` (also part of `make build`)
+  [`Makefile:bin/cluster-capi-operator-tests-ext`]
+- Test source of truth: the `e2e` package, wired in via module `replace`
+  [`openshift-tests-extension/go.mod:replace`]
+- Modules: `github.com/openshift-eng/openshift-tests-extension` and
+  `github.com/spf13/cobra` are the only direct dependencies outside `e2e`
+  [`openshift-tests-extension/go.mod:require`]
+
+## Invariants
+
+**Test discoverability is decided by file suffix.** Whether a test file is
+visible to OTE depends entirely on its suffix:
 
 | File | `make e2e` | OTE (`list tests`) |
-|---|---|---|
+| --- | --- | --- |
 | `e2e/my_test.go` | ✅ | ❌ |
 | `e2e/my.go` | ✅ | ✅ |
 | `e2e/my.go` + `//go:build !e2e` | ❌ | ✅ |
@@ -20,109 +42,87 @@ Whether a test file is visible to OTE depends entirely on its file suffix:
 `_test.go`). No changes to the extension binary are needed — ginkgo
 auto-discovery picks it up on the next build.
 
-**To keep a test out of OTE:** use the standard `_test.go` suffix. It still
-runs via `make e2e`.
+**To keep a test out of OTE:** use the standard `_test.go` suffix. It still runs
+via `make e2e`.
 
 **To make a test run via OTE only (not `make e2e`):** use a regular `.go` file
 with `//go:build !e2e`. `make e2e` passes `--tags=e2e` internally which causes
 `!e2e` files to be excluded from compilation. The OTE binary is built without
 that tag, so the file is included.
 
-## Test labels and suite routing
-
-Labels on a test control which OTE suite it lands in, and therefore which
-nightly conformance job picks it up via the `Parents` field:
+**Labels route tests into suites.** Labels on a test control which OTE suite it
+lands in, and therefore which nightly conformance job picks it up via the
+`Parents` field [`openshift-tests-extension/cmd/main.go:AddSuite`]:
 
 | Label on test | OTE suite | Parent suite |
-|---|---|---|
+| --- | --- | --- |
 | none (default) | `capio/parallel` | `openshift/conformance/parallel` |
 | `Label("Serial")` | `capio/serial` | `openshift/conformance/serial` |
 | `Label("Disruptive")` | `capio/disruptive` | `openshift/disruptive-longrunning` |
 
 A test is included in a periodic run when **both** of these are true:
+
 1. The cluster's effective feature-gate status enables the test's feature gate
 2. The job runs the matching parent suite (e.g. `openshift/conformance/serial`)
 
-Example — a serial test that lands in `capio/serial → openshift/conformance/serial`:
-
-```go
-// e2e/aws_machineset.go  (regular .go, not _test.go — visible to OTE)
-var _ = Describe("[sig-cluster-lifecycle][OCPFeatureGate:ClusterAPIMachineManagementAWS] Cluster API AWS", func() {
-    It("should scale a MachineSet", Label("Serial"), func() {
-        // test body
-    })
-})
-```
-
-Example — a parallel test (no label) that lands in `capio/parallel → openshift/conformance/parallel`:
-
-```go
-var _ = Describe("[sig-cluster-lifecycle][OCPFeatureGate:ClusterAPIMachineManagementAWS] Cluster API AWS", func() {
-    It("should have a running cluster", func() {
-        // test body
-    })
-})
-```
-
-## Environment labels
-
-Ginkgo labels with specific prefixes are automatically translated into OTE
-environment selectors in `openshift-tests-extension/cmd/main.go`:
+**Environment labels are auto-translated.** Ginkgo labels with specific prefixes
+are automatically translated into OTE environment selectors in
+`openshift-tests-extension/cmd/main.go`
+[`openshift-tests-extension/cmd/main.go:specs.Walk`]:
 
 | Ginkgo label | OTE effect | Example |
-|---|---|---|
+| --- | --- | --- |
 | `Label("platform:<name>")` | Include only on matching platform | `Label("platform:AWS")` |
 | `Label("skip-topology:<mode>")` | Exclude on matching topology | `Label("skip-topology:External")` |
 
 These labels have no effect when running via `make e2e` — use a runtime
 `Skip()` in `BeforeAll` as a fallback for that path.
 
-Example — skip a test on External topology clusters (both OTE and `make e2e`):
+**Every test must carry its feature gate tag.** Each e2e test must have the
+appropriate `[OCPFeatureGate:FeatureName]` tag in its `Describe` block name.
+This tells `openshift-tests` to skip the test automatically on clusters where
+the feature gate is not enabled. Without this tag, a test runs on every cluster
+regardless of feature gate status, which will cause failures on clusters where
+the feature is not active.
 
-```go
-var _ = Describe("My test", Label("skip-topology:External"), func() {
-    BeforeAll(func() {
-        if infra.Status.ControlPlaneTopology == configv1.ExternalTopologyMode {
-            Skip("Not supported on External topology clusters.")
-        }
-    })
-    // ...
-})
+**Informing lifecycle is OTE-only.** By default every test is `blocking` — a
+failure causes the suite exit code to be non-zero. `Label("Lifecycle:informing")`
+is honored **only** when the test runs through the OTE binary (`run-suite`,
+`run-test`); `make e2e` has no informing concept, so a failing informing test
+still fails the run. Informing failures appear in the JSON output and Sippy
+dashboards but do not gate merges or promotions; use it temporarily to gather
+stability data before promoting a test to blocking. Tests must not remain
+informing indefinitely.
+
+**Cluster access is required for execution, not for listing.** `KUBECONFIG` is
+read directly by `config.GetConfig()` — it must point to a reachable OCP
+cluster, not just whatever `kubectl` has as `current-context`, because the
+`BeforeAll` hook runs `e2e.InitCommonVariables()` which fetches the `cluster`
+Infrastructure object
+[`openshift-tests-extension/cmd/main.go:AddBeforeAll`].
+
+## Side Effects
+
+- The built binary discovers tests by launching the compiled Ginkgo suite
+  in-process and mutates the cluster it is pointed at when running
+  `run-suite`/`run-test`.
+- `make build` produces `bin/cluster-capi-operator-tests-ext`, which the image
+  build copies (gzipped) to `/usr/bin/cluster-capi-operator-tests-ext.gz`
+  [`Dockerfile.rhel:cluster-capi-operator-tests-ext.gz`].
+- No generated files are written into this directory; the module has no
+  codegen step.
+
+## Verification
+
+The module builds as part of the root targets:
+
+```bash
+make bin/cluster-capi-operator-tests-ext    # go build -mod=vendor ./openshift-tests-extension/cmd/
+make build                                  # includes the above
 ```
 
-## Feature gate labeling
-
-Every e2e test must carry the appropriate `[OCPFeatureGate:FeatureName]` tag in
-its `Describe` block name. This tells `openshift-tests` to skip the test
-automatically on clusters where the feature gate is not enabled:
-
-```go
-var _ = Describe("[sig-cluster-lifecycle][OCPFeatureGate:ClusterAPIMachineManagementAWS] Cluster API AWS", func() {
-    It("should run a machine", func() { ... })
-})
-```
-
-Without this tag, a test runs on every cluster regardless of feature gate
-status, which will cause failures on clusters where the feature is not active.
-
-## Blocking vs informing lifecycle
-
-By default every test is `blocking` — a failure causes the suite exit code to
-be non-zero. To mark a test as `informing` (failure recorded but non-blocking):
-
-```go
-It("should be stable but not yet required", Label("Lifecycle:informing"), func() { ... })
-```
-
-Informing failures appear in the JSON output and Sippy dashboards but do not
-gate merges or promotions. Use this temporarily to gather stability data before
-promoting a test to blocking. Tests must not remain informing indefinitely.
-
-**Important:** `Label("Lifecycle:informing")` is only honored when the test runs
-through the OTE binary (`run-suite`, `run-test`). When running via `make e2e`,
-ginkgo has no concept of informing lifecycle — a failing informing test will
-still cause the `make e2e` run to exit with a non-zero code.
-
+There are no unit tests inside this module — the specs it exposes are tested
+through the e2e package (`make e2e`, which runs `./hack/test.sh "./e2e/..." 120m`).
 
 ## Running locally
 
@@ -144,6 +144,44 @@ make bin/cluster-capi-operator-tests-ext
 ./bin/cluster-capi-operator-tests-ext run-test "[sig-cluster-lifecycle]... test name"
 ```
 
-The `KUBECONFIG` env var is read directly by `config.GetConfig()` — it must
-point to a reachable OCP cluster, not just whatever `kubectl` has as
-current-context.
+## Examples
+
+A serial test that lands in `capio/serial → openshift/conformance/serial`:
+
+```go
+// e2e/aws_machineset.go  (regular .go, not _test.go — visible to OTE)
+var _ = Describe("[sig-cluster-lifecycle][OCPFeatureGate:ClusterAPIMachineManagementAWS] Cluster API AWS", func() {
+    It("should scale a MachineSet", Label("Serial"), func() {
+        // test body
+    })
+})
+```
+
+A parallel test (no label) that lands in `capio/parallel → openshift/conformance/parallel`:
+
+```go
+var _ = Describe("[sig-cluster-lifecycle][OCPFeatureGate:ClusterAPIMachineManagementAWS] Cluster API AWS", func() {
+    It("should have a running cluster", func() {
+        // test body
+    })
+})
+```
+
+Skip a test on External topology clusters (both OTE and `make e2e`):
+
+```go
+var _ = Describe("My test", Label("skip-topology:External"), func() {
+    BeforeAll(func() {
+        if infra.Status.ControlPlaneTopology == configv1.ExternalTopologyMode {
+            Skip("Not supported on External topology clusters.")
+        }
+    })
+    // ...
+})
+```
+
+Mark a test as informing while gathering stability data:
+
+```go
+It("should be stable but not yet required", Label("Lifecycle:informing"), func() { ... })
+```
