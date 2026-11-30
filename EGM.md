@@ -2,7 +2,14 @@
 
 The Cluster CAPI Operator manages the installation and lifecycle of the Cluster API Components on Openshift clusters.
 
-> **Note:** This operator only runs on TechPreview clusters.
+The operator itself installs through the normal CVO path on a default cluster: its
+payload manifests are gated on the `ClusterAPIOperator` feature gate
+[`manifests/0000_30_cluster-api-operator_00_namespace.yaml:feature-gate`], which
+is enabled in the `Default` feature set from OCP 5.1 onwards. What remains
+tech-preview is the Cluster API machine-management functionality the operator
+delivers: every provider component is gated per platform, so a cluster must have
+the relevant gates enabled before any Cluster API provider is installed — see
+[Feature gates](#feature-gates).
 
 ## System Overview
 
@@ -74,6 +81,147 @@ represents current cluster, it is treated as management and workload cluster at 
 - [Revision installer](docs/controllers/revision-installer.md)
 - [Upgradeable (upgrade assessment)](docs/controllers/upgradeable.md)
 
+### Feature gates
+
+Every gate the operator reads is defined in `openshift/api` and resolved once at
+manager start-up by `util.GetFeatureGates`, which turns the cluster's
+`FeatureGate` status into a readable gate set
+[`pkg/util/featuregates.go:GetFeatureGates`]. A disabled gate never aborts a
+manager: the affected controllers are simply not registered, or the provider
+component is not selected at all
+[`cmd/machine-api-migration/main.go:getControllers`,
+`cmd/capi-controllers/main.go:setupPlatformReconcilers`].
+
+Gates are switched on through the cluster `FeatureGate` object's
+`spec.featureSet`: `Default` (enabled for everyone), `TechPreviewNoUpgrade`,
+`DevPreviewNoUpgrade`, `OKD`, or `CustomNoUpgrade` with an explicit
+`spec.customNoUpgrade.enabled` list — the last of which is unsupported and
+prevents upgrades [`vendor/github.com/openshift/api/config/v1/types_feature.go:CustomFeatureGates`].
+
+#### Gates used by this operator
+
+| Gate | What it controls here | Where it is used |
+| --- | --- | --- |
+| `ClusterAPIOperator` | Ships the operator–ClusterAPI payload itself: namespace, deployment, RBAC, `ClusterOperator`, `ClusterAPI` CR, services and network policies. Not read by Go code | [`manifests/0000_30_cluster-api-operator_00_namespace.yaml:feature-gate`] |
+| `ClusterAPIMachineManagement` | Base gate: without it no provider component is selected and no ancillary controller or reconciler runs | [`pkg/util/featuregates.go:ShouldRunAncillaryCAPIControllers`], [`pkg/controllers/revision/revision_controller.go:buildComponentList`] |
+| `ClusterAPIMachineManagementAWS` | Pulls AWS in as a Cluster API-managed platform (includes the AWS `CredentialsRequest` and the AWS provider profile) | [`pkg/util/featuregates.go:IsCAPIEnabledForPlatform`], [`manifests/0000_30_cluster-api_01_credentials-request.yaml:feature-gate`] |
+| `ClusterAPIMachineManagementAzure` | As above for Azure (Azure Stack excluded) | [`pkg/util/featuregates.go:IsCAPIEnabledForPlatform`] |
+| `ClusterAPIMachineManagementBareMetal` | As above for BareMetal | [`pkg/util/featuregates.go:IsCAPIEnabledForPlatform`] |
+| `ClusterAPIMachineManagementGCP` | As above for GCP | [`pkg/util/featuregates.go:IsCAPIEnabledForPlatform`] |
+| `ClusterAPIMachineManagementOpenStack` | As above for OpenStack | [`pkg/util/featuregates.go:IsCAPIEnabledForPlatform`] |
+| `ClusterAPIMachineManagementPowerVS` | As above for PowerVS | [`pkg/util/featuregates.go:IsCAPIEnabledForPlatform`] |
+| `ClusterAPIMachineManagementVSphere` | As above for vSphere | [`pkg/util/featuregates.go:IsCAPIEnabledForPlatform`] |
+| `CRDCompatibilityRequirementOperator` | Ships the CRD Compatibility Checker operand and its managing operator, including the `CompatibilityRequirement` CRDs and webhook assets. Not read by Go code | [`manifests/0000_20_crd-compatibility-checker_00_namespace.yaml:feature-gate`], [`manifests/0000_21_crd-compatibility-checker-operator_04_deployment.yaml:feature-gate`] |
+| `MachineAPIMigration` | Enables the migration manager; without it that binary starts, logs and registers no controllers | [`cmd/machine-api-migration/main.go:getControllers`] |
+| `MachineAPIMigrationAWS` | Registers the machine/machine-set migration and sync controllers for AWS | [`pkg/util/featuregates.go:IsMAPIMigrationEnabledForPlatform`] |
+| `MachineAPIMigrationAzure` | Same for Azure — defined in the API but disabled in every feature set | [`pkg/util/featuregates.go:IsMAPIMigrationEnabledForPlatform`] |
+| `MachineAPIMigrationBareMetal` | Same for BareMetal — disabled in every feature set | [`pkg/util/featuregates.go:IsMAPIMigrationEnabledForPlatform`] |
+| `MachineAPIMigrationGCP` | Same for GCP — disabled in every feature set | [`pkg/util/featuregates.go:IsMAPIMigrationEnabledForPlatform`] |
+| `MachineAPIMigrationOpenStack` | Same for OpenStack | [`pkg/util/featuregates.go:IsMAPIMigrationEnabledForPlatform`] |
+| `MachineAPIMigrationPowerVS` | Same for PowerVS — disabled in every feature set | [`pkg/util/featuregates.go:IsMAPIMigrationEnabledForPlatform`] |
+| `MachineAPIMigrationVSphere` | Same for vSphere, gated more strictly than the other enabled platforms (DevPreview only) | [`pkg/util/featuregates.go:IsMAPIMigrationEnabledForPlatform`] |
+
+#### Availability by release
+
+Each cell is the **most available** FeatureSet that enables the gate in that
+release, ordered `Default` > `OKD` > `TechPreviewNoUpgrade` >
+`DevPreviewNoUpgrade`. `Default` means the gate is on with no opt-in;
+`DevPreviewNoUpgrade` means the gate is preview-gated only, and is also enabled
+under `TechPreviewNoUpgrade`. `—` means the gate is absent from that release, or
+is registered but disabled in every feature set.
+
+| Gate | 4.19 | 4.20 | 4.21 | 4.22 | 4.23 | 5.0 | 5.1 |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| `ClusterAPIOperator` | — | — | — | — | — | — | Default |
+| `ClusterAPIMachineManagement` | — | — | TechPreviewNoUpgrade | TechPreviewNoUpgrade | TechPreviewNoUpgrade | TechPreviewNoUpgrade | TechPreviewNoUpgrade |
+| `ClusterAPIMachineManagementAWS` | — | — | — | TechPreviewNoUpgrade | TechPreviewNoUpgrade | TechPreviewNoUpgrade | TechPreviewNoUpgrade |
+| `ClusterAPIMachineManagementAzure` | — | — | — | TechPreviewNoUpgrade | TechPreviewNoUpgrade | TechPreviewNoUpgrade | TechPreviewNoUpgrade |
+| `ClusterAPIMachineManagementBareMetal` | — | — | — | TechPreviewNoUpgrade | TechPreviewNoUpgrade | TechPreviewNoUpgrade | TechPreviewNoUpgrade |
+| `ClusterAPIMachineManagementGCP` | — | — | — | TechPreviewNoUpgrade | TechPreviewNoUpgrade | TechPreviewNoUpgrade | TechPreviewNoUpgrade |
+| `ClusterAPIMachineManagementOpenStack` | — | — | — | TechPreviewNoUpgrade | TechPreviewNoUpgrade | TechPreviewNoUpgrade | TechPreviewNoUpgrade |
+| `ClusterAPIMachineManagementPowerVS` | — | — | — | TechPreviewNoUpgrade | TechPreviewNoUpgrade | TechPreviewNoUpgrade | TechPreviewNoUpgrade |
+| `ClusterAPIMachineManagementVSphere` | — | — | DevPreviewNoUpgrade | TechPreviewNoUpgrade | TechPreviewNoUpgrade | TechPreviewNoUpgrade | TechPreviewNoUpgrade |
+| `CRDCompatibilityRequirementOperator` | — | — | TechPreviewNoUpgrade | TechPreviewNoUpgrade | TechPreviewNoUpgrade | TechPreviewNoUpgrade | Default |
+| `MachineAPIMigration` | TechPreviewNoUpgrade | TechPreviewNoUpgrade | TechPreviewNoUpgrade | TechPreviewNoUpgrade | TechPreviewNoUpgrade | TechPreviewNoUpgrade | TechPreviewNoUpgrade |
+| `MachineAPIMigrationAWS` | — | — | — | TechPreviewNoUpgrade | TechPreviewNoUpgrade | TechPreviewNoUpgrade | TechPreviewNoUpgrade |
+| `MachineAPIMigrationAzure` | — | — | — | — | — | — | — |
+| `MachineAPIMigrationBareMetal` | — | — | — | — | — | — | — |
+| `MachineAPIMigrationGCP` | — | — | — | — | — | — | — |
+| `MachineAPIMigrationOpenStack` | — | — | — | TechPreviewNoUpgrade | TechPreviewNoUpgrade | TechPreviewNoUpgrade | TechPreviewNoUpgrade |
+| `MachineAPIMigrationPowerVS` | — | — | — | — | — | — | — |
+| `MachineAPIMigrationVSphere` | — | — | — | DevPreviewNoUpgrade | DevPreviewNoUpgrade | DevPreviewNoUpgrade | DevPreviewNoUpgrade |
+
+The matrix starts at 4.19 because that is the first release in which any gate
+this repository uses is enabled (`MachineAPIMigration`), and ends at 5.1, the
+newest release branch. `release-5.2` already exists in `openshift/api` and
+currently carries identical gate state, so a 5.2 column would repeat the 5.1
+column.
+
+Sources: `features/features.go` on each `release-X.Y` branch of `openshift/api`,
+for example
+[`release-5.1`](https://github.com/openshift/api/blob/release-5.1/features/features.go)
+and
+[`release-4.22`](https://github.com/openshift/api/blob/release-4.22/features/features.go),
+cross-checked against the generated per-feature-set payload artifacts
+[`payload-manifests/featuregates/`](https://github.com/openshift/api/tree/release-5.1/payload-manifests/featuregates)
+(`featureGate-*-SelfManagedHA-*.yaml`), which enumerate the gates each set
+enables.
+
+#### Enabling a feature set
+
+```sh
+kubectl edit featuregate
+```
+
+Set the spec to the following
+
+```yaml
+spec:
+  featureSet: TechPreviewNoUpgrade
+```
+
+To enable a subset instead, set `featureSet: CustomNoUpgrade` and list the gates
+under `spec.customNoUpgrade.enabled` — note that `CustomNoUpgrade` is
+unsupported and prevents upgrades
+[`vendor/github.com/openshift/api/config/v1/types_feature.go:CustomFeatureGates`].
+
+### New infrastructure provider onboarding
+
+Steps for infrastructure provider onboarding are documented in
+[docs/provideronboarding.md](docs/provideronboarding.md).
+
+### Running operator locally
+
+Downscale cluster version operator deployment;
+
+```sh
+kubectl scale deployment cluster-version-operator -nopenshift-cluster-version --replicas=0
+```
+
+Downscale capi-operator deployment:
+
+```sh
+kubectl scale deployment capi-operator -nopenshift-cluster-api-operator --replicas=0
+```
+
+Downscale capi-controllers deployment:
+
+```sh
+kubectl scale deployment capi-controllers -nopenshift-cluster-api --replicas=0
+```
+
+Compile and run operator:
+
+```sh
+make build && ./bin/capi-operator
+```
+
+Or run the controllers:
+
+```sh
+make build && ./bin/capi-controllers
+```
+
 ## Subdirectories & System Boundaries
 
 - cmd: [./cmd/README.md](./cmd/README.md) — the manager, operand, assessment-pod,
@@ -92,16 +240,29 @@ represents current cluster, it is treated as management and workload cluster at 
 - openshift-tests-extension: [./openshift-tests-extension/README.md](./openshift-tests-extension/README.md) —
   the separate Go module that builds `cluster-capi-operator-tests-ext` for
   OpenShift test discovery.
+- admission-policies: hand-written `ValidatingAdmissionPolicy` inputs rendered
+  into the operator's `default` and `aws` profiles (no code; no contract).
+- capi-operator-manifests: generated per-profile `manifests.yaml` and
+  `metadata.yaml`, committed and shipped in the operator image; read back at
+  runtime as provider profiles (generated; no contract).
 - manifests: deployment manifests for the operator itself (no code; not
   documented as a code contract).
+- ocp-manifests-input: kustomize overlay input for the operator's `default`
+  profile (no code; no contract).
 - docs: prose design and onboarding documentation linked above (no code).
 
 ## Global Invariants
 
-- Feature-gated behaviour is decided once per binary from the cluster's
-  `FeatureGate`/`ClusterVersion` state via `util.GetFeatureGates`, and every
-  reconciler that must respect it is registered under that gate
-  (`cmd/capi-controllers/main.go:setupPlatformReconcilers`).
+- The operator starts on a cluster with no non-default feature gates enabled:
+  gates only select which controllers are registered and which payload objects
+  CVO applies, and a disabled gate is handled as "nothing to do" rather than as
+  an error [`pkg/util/featuregates.go:GetFeatureGates`,
+  `cmd/machine-api-migration/main.go:getControllers`].
+- Every gate a controller depends on is checked through `util`
+  (`IsCAPIEnabledForPlatform`, `IsMAPIMigrationEnabledForPlatform`,
+  `ShouldRunAncillaryCAPIControllers`) rather than by nameless string lookups,
+  so a platform cannot be half-enabled
+  [`pkg/util/featuregates.go:IsCAPIEnabledForPlatform`].
 - Leader election identity is derived from the manager name
   (`<managerName>-leader`), so two binaries must never share a manager name
   (`pkg/commoncmdoptions/commonoptions.go:InitOperatorConfig`).
@@ -140,64 +301,7 @@ represents current cluster, it is treated as management and workload cluster at 
 
 ## System Verification
 
-- Build everything: `make build`
-- Unit and envtest suites: `make unit` (single package subtree: `make unit TEST_DIRS="./pkg/.../..."`)
-- Full gate (`make test`: `verify` — `generate`, `fmt`, `lint`,
-  `verify-ocp-manifests` — then `unit`)
-- Live-cluster e2e: `make e2e` (requires `KUBECONFIG`)
-
-## New infrastructure provider onboarding
-
-Steps for infrastructure provider onboarding are documented in
-[docs/provideronboarding.md](docs/provideronboarding.md).
-
-## Running operator locally
-
-Downscale cluster version operator deployment;
-
-```sh
-kubectl scale deployment cluster-version-operator -nopenshift-cluster-version --replicas=0
-```
-
-Downscale capi-operator deployment:
-
-```sh
-kubectl scale deployment capi-operator -nopenshift-cluster-api-operator --replicas=0
-```
-
-Downscale capi-controllers deployment:
-
-```sh
-kubectl scale deployment capi-controllers -nopenshift-cluster-api --replicas=0
-```
-
-Compile and run operator:
-
-```sh
-make build && ./bin/capi-operator
-```
-
-Or run the controllers:
-
-```sh
-make build && ./bin/capi-controllers
-```
-
-## Unit tests
-
-```sh
-make test
-```
-
-### Enabling technical preview featureset
-
-```sh
-kubectl edit featuregate
-```
-
-Set the spec to the following
-
-```yaml
-spec:
-  featureSet: TechPreviewNoUpgrade
-```
+- Run: `make build`
+- Run: `make unit` — envtest suites; fetches the API server and etcd binaries into `.localtestenv` first, and accepts `TEST_DIRS` for a single subtree (e.g. `make unit TEST_DIRS="./pkg/.../..."`)
+- Run: `make test` — `verify` (`generate`, `fmt`, `lint`, `verify-ocp-manifests`) followed by `unit`
+- Run: `make e2e` — live-cluster suites against the active kubeconfig
