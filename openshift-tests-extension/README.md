@@ -78,6 +78,30 @@ are automatically translated into OTE environment selectors in
 These labels have no effect when running via `make e2e` — use a runtime
 `Skip()` in `BeforeAll` as a fallback for that path.
 
+**Serial and parallel eligibility is defined upstream, not here.** The rule set
+is the OpenShift test-convention guidance:
+[`dev-guide/test-conventions.md`](https://github.com/openshift/enhancements/blob/master/dev-guide/test-conventions.md#additional-guidelines-for-conformance-tests)
+states that parallel tests "must be quick, lightweight and able to run
+concurrently with other tests", must not modify the cluster in a way that could
+interfere with other tests, and must clean up after themselves "including in
+error conditions", while serial tests "are isolated from each other and only run
+serially";
+[`dev-guide/feature-zero-to-hero.md`](https://github.com/openshift/enhancements/blob/master/dev-guide/feature-zero-to-hero.md#writing-your-tests)
+defines the labels, noting that a test without `[Serial]` is assumed safe to run
+in parallel and that `[Disruptive]` tests "are inherently serial tests as well".
+Apply those criteria before choosing a label here: an unlabelled test joins
+`capio/parallel` and will run concurrently with other tests in that suite.
+
+**Disruptive means temporary instability, not lasting damage.** A disruptive
+test may cause cluster instability while it runs — nodes or control-plane
+components restarting, API blips, operators briefly degraded — but it must leave
+the cluster stable on completion: no in-flight restarts, no operators still
+degraded, and no cluster state left unrepaired. That is why `capio/disruptive`
+declares `ClusterStabilityDisruptive` [`openshift-tests-extension/cmd/main.go:AddSuite`],
+telling the always-running monitoring tests to expect disruption during the run,
+and why it is kept out of the parallel and serial suites rather than added to
+them.
+
 **Every test must carry its feature gate tag.** Each e2e test must have the
 appropriate `[OCPFeatureGate:FeatureName]` tag in its `Describe` block name.
 This tells `openshift-tests` to skip the test automatically on clusters where
