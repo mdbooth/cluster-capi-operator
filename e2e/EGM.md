@@ -96,7 +96,7 @@ is the shared body of the three Secret Sync specs [cluster_api_machine_managemen
 
 ### Subdirectories
 
-- [framework](./framework/README.md): shared Ginkgo helper library (namespaces, wait budgets, object
+- [framework](./framework/EGM.md): shared Ginkgo helper library (namespaces, wait budgets, object
   lifecycle, Machine/MachineSet/Node helpers) used by every suite in this package.
 - `testdata/upgradeable/manifests.yaml`: release-manifests fixture read only by the no-cluster test
   in `upgradeable_helper_test.go` (`upgradeableFixturePath`, `upgradeable_helper_test.go:44`); no
@@ -218,4 +218,4 @@ is the shared body of the three Secret Sync specs [cluster_api_machine_managemen
 
 - Run against the active kubeconfig (requires a live cluster; adds `--tags=e2e`): `make e2e`
 - Run the no-cluster package tests (no envtest assets or cluster required): `make test-e2e-diagnostics`
-- Shared helper library, compiled by both targets: [framework](./framework/README.md)
+- Shared helper library, compiled by both targets: [framework](./framework/EGM.md)

@@ -13,9 +13,9 @@ single exception is the `test-e2e-diagnostics` prereq of `make unit`, which runs
 
 Subdirectories:
 
-- [clusters](./clusters/README.md) — per-platform scripts that create Cluster API `Cluster` and infrastructure-cluster objects on a live cluster
-- [rebasebot-hook-scripts](./rebasebot-hook-scripts/README.md) — post-rebase hooks run by rebasebot inside forked provider repositories
-- [tools](./tools/README.md) — dependency-only Go module pinning linter/reporter/Ginkgo/Kustomize versions
+- [clusters](./clusters/EGM.md) — per-platform scripts that create Cluster API `Cluster` and infrastructure-cluster objects on a live cluster
+- [rebasebot-hook-scripts](./rebasebot-hook-scripts/EGM.md) — post-rebase hooks run by rebasebot inside forked provider repositories
+- [tools](./tools/EGM.md) — dependency-only Go module pinning linter/reporter/Ginkgo/Kustomize versions
 
 ## Interface
 

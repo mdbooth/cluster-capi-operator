@@ -24,7 +24,7 @@ directory. The grouping follows the binaries that register them:
   set synchronization and migration controllers.
 - `upgradeable-payload-images-extractor` and
   `upgradeable-compatibility-requirements` run the upgrade assessment entrypoints
-  that live in [upgradeable/pods](./upgradeable/pods/README.md) - [Makefile:build]
+  that live in [upgradeable/pods](./upgradeable/pods/EGM.md) - [Makefile:build]
 
 Controllers share three cross-cutting conventions rather than a common base type:
 the controllers the ClusterOperator controller aggregates publish sub-conditions
@@ -55,22 +55,22 @@ controllers below.
 
 ## Subdirectories & System Boundaries
 
-- [clusteroperator](./clusteroperator/README.md): aggregates per-controller sub-conditions into the `cluster-api` `ClusterOperator` status.
-- [corecluster](./corecluster/README.md): creates and maintains the Cluster API `Cluster` representing the OpenShift cluster.
-- [crdcompatibility](./crdcompatibility/README.md): reconciles `CompatibilityRequirement`s into validating and mutating webhook configurations.
-- [crdcompatibilityoperator](./crdcompatibilityoperator/README.md): manages the CRD Compatibility Checker operand Deployment and PodDisruptionBudget.
-- [infracluster](./infracluster/README.md): creates provider infrastructure cluster objects from the Machine API control plane provider spec.
-- [installer](./installer/README.md): applies, upgrades, and tears down provider components through boxcutter revisions.
-- [installerdeployment](./installerdeployment/README.md): maintains the `capi-installer` Deployment and its provider image volumes.
-- [machinemigration](./machinemigration/README.md): performs the `Machine` handover protocol between APIs.
-- [machinesetmigration](./machinesetmigration/README.md): performs the `MachineSet` handover protocol between APIs.
-- [machinesetsync](./machinesetsync/README.md): keeps Machine API and Cluster API machine sets identical, including infra machine template garbage collection.
-- [machinesync](./machinesync/README.md): keeps Machine API and Cluster API machines identical, including infra machines and the `Synchronized` condition.
-- [revision](./revision/README.md): renders installer revisions from provider images and records them in `ClusterAPI` status.
-- [secretsync](./secretsync/README.md): copies the worker user data secret from the Machine API to the Cluster API namespace.
-- [staticresourceinstaller](./staticresourceinstaller/README.md): installs embedded static manifests once and corrects drift.
-- [synccommon](./synccommon/README.md): shared server-side-apply helpers for `Synchronized` status and `authoritativeAPI` handover.
-- [upgradeable](./upgradeable/README.md): assesses next-minor compatibility and publishes the `Upgradeable` condition.
+- [clusteroperator](./clusteroperator/EGM.md): aggregates per-controller sub-conditions into the `cluster-api` `ClusterOperator` status.
+- [corecluster](./corecluster/EGM.md): creates and maintains the Cluster API `Cluster` representing the OpenShift cluster.
+- [crdcompatibility](./crdcompatibility/EGM.md): reconciles `CompatibilityRequirement`s into validating and mutating webhook configurations.
+- [crdcompatibilityoperator](./crdcompatibilityoperator/EGM.md): manages the CRD Compatibility Checker operand Deployment and PodDisruptionBudget.
+- [infracluster](./infracluster/EGM.md): creates provider infrastructure cluster objects from the Machine API control plane provider spec.
+- [installer](./installer/EGM.md): applies, upgrades, and tears down provider components through boxcutter revisions.
+- [installerdeployment](./installerdeployment/EGM.md): maintains the `capi-installer` Deployment and its provider image volumes.
+- [machinemigration](./machinemigration/EGM.md): performs the `Machine` handover protocol between APIs.
+- [machinesetmigration](./machinesetmigration/EGM.md): performs the `MachineSet` handover protocol between APIs.
+- [machinesetsync](./machinesetsync/EGM.md): keeps Machine API and Cluster API machine sets identical, including infra machine template garbage collection.
+- [machinesync](./machinesync/EGM.md): keeps Machine API and Cluster API machines identical, including infra machines and the `Synchronized` condition.
+- [revision](./revision/EGM.md): renders installer revisions from provider images and records them in `ClusterAPI` status.
+- [secretsync](./secretsync/EGM.md): copies the worker user data secret from the Machine API to the Cluster API namespace.
+- [staticresourceinstaller](./staticresourceinstaller/EGM.md): installs embedded static manifests once and corrects drift.
+- [synccommon](./synccommon/EGM.md): shared server-side-apply helpers for `Synchronized` status and `authoritativeAPI` handover.
+- [upgradeable](./upgradeable/EGM.md): assesses next-minor compatibility and publishes the `Upgradeable` condition.
 
 ## Global Invariants
 

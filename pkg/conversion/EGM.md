@@ -26,10 +26,10 @@ These packages are used by the machine sync and machine set sync controllers und
 
 ## Subdirectories & Boundaries
 
-- capi2mapi: [./capi2mapi/README.md](./capi2mapi/README.md) - Cluster API `Machine`/`MachineSet` plus infrastructure machine and infrastructure cluster, converted into Machine API `Machine`/`MachineSet` with a marshalled `spec.providerSpec`.
-- mapi2capi: [./mapi2capi/README.md](./mapi2capi/README.md) - Machine API `Machine`/`MachineSet` plus the OpenShift `Infrastructure`, converted into a Cluster API `Machine`/`MachineSet` and the matching infrastructure machine or machine template.
-- consts: [./consts/README.md](./consts/README.md) - Machine API metadata label and annotation keys shared by both directions.
-- util: [./util/README.md](./util/README.md) - Label classification helper for Cluster API managed (Node-propagated) labels.
+- capi2mapi: [./capi2mapi/EGM.md](./capi2mapi/EGM.md) - Cluster API `Machine`/`MachineSet` plus infrastructure machine and infrastructure cluster, converted into Machine API `Machine`/`MachineSet` with a marshalled `spec.providerSpec`.
+- mapi2capi: [./mapi2capi/EGM.md](./mapi2capi/EGM.md) - Machine API `Machine`/`MachineSet` plus the OpenShift `Infrastructure`, converted into a Cluster API `Machine`/`MachineSet` and the matching infrastructure machine or machine template.
+- consts: [./consts/EGM.md](./consts/EGM.md) - Machine API metadata label and annotation keys shared by both directions.
+- util: [./util/EGM.md](./util/EGM.md) - Label classification helper for Cluster API managed (Node-propagated) labels.
 - test (no contract by design): test-only helpers, not part of the conversion API surface - `test/fuzz` provides the shared round-trip fuzz harness and `test/matchers` provides Gomega matchers, both consumed only by the conversion test suites.
 
 ## Global Invariants

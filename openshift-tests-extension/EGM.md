@@ -18,7 +18,7 @@ which means the tests it exposes are exactly the Ginkgo specs compiled into
 
 ## Interface
 
-- [cmd](./cmd/README.md) — `main()`: registers the `cluster-capi-operator` extension, the three `capio/*` suites, and the OTE default commands
+- [cmd](./cmd/EGM.md) — `main()`: registers the `cluster-capi-operator` extension, the three `capio/*` suites, and the OTE default commands
 - Build target: `make bin/cluster-capi-operator-tests-ext` (also part of `make build`)
   [`Makefile:bin/cluster-capi-operator-tests-ext`]
 - Test source of truth: the `e2e` package, wired in via module `replace`

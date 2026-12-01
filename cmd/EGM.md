@@ -37,27 +37,27 @@ namespace defaults come from
 
 ## Subdirectories & Boundaries
 
-- [capi-controllers](./capi-controllers/README.md) - Configures cluster-owned
+- [capi-controllers](./capi-controllers/EGM.md) - Configures cluster-owned
   Cluster API resources: the core cluster, infrastructure cluster, and machine
   user-data secrets, and serves the Cluster admission webhook.
-- [capi-installer](./capi-installer/README.md) - Installs and revises the
+- [capi-installer](./capi-installer/EGM.md) - Installs and revises the
   Cluster API providers from the provider image manifests mounted in its pod.
-- [capi-operator](./capi-operator/README.md) - Reports Cluster Operator status,
+- [capi-operator](./capi-operator/EGM.md) - Reports Cluster Operator status,
   maintains the upgradeable condition, and deploys the `capi-installer`
   Deployment; not responsible for runtime operation of Cluster API resources.
-- [crd-compatibility-checker](./crd-compatibility-checker/README.md) - Operand
+- [crd-compatibility-checker](./crd-compatibility-checker/EGM.md) - Operand
   that reconciles `CompatibilityRequirement` objects, validates CRDs, installs
   its static resources, and serves the object validation and pruning webhooks.
-- [crd-compatibility-checker-operator](./crd-compatibility-checker-operator/README.md) -
+- [crd-compatibility-checker-operator](./crd-compatibility-checker-operator/EGM.md) -
   Topology-aware operator that manages the CRD Compatibility Checker operand
   Deployment and PodDisruptionBudget.
-- [machine-api-migration](./machine-api-migration/README.md) - Migrates and
+- [machine-api-migration](./machine-api-migration/EGM.md) - Migrates and
   synchronizes machine and machine set resources between Machine API and Cluster
   API.
-- [upgradeable-compatibility-requirements](./upgradeable-compatibility-requirements/README.md) -
+- [upgradeable-compatibility-requirements](./upgradeable-compatibility-requirements/EGM.md) -
   Assessment pod that converges the `CompatibilityRequirement` set for a target
   payload.
-- [upgradeable-payload-images-extractor](./upgradeable-payload-images-extractor/README.md) -
+- [upgradeable-payload-images-extractor](./upgradeable-payload-images-extractor/EGM.md) -
   Assessment pod that applies the target payload's provider image data to the
   assessment ConfigMap.
 

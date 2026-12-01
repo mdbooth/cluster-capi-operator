@@ -3,40 +3,40 @@
 ## Overview
 
 `pkg` is the library half of the module: everything the binaries under
-[`../cmd/README.md`](../cmd/README.md) execute is implemented here. No directory
+[`../cmd/EGM.md`](../cmd/EGM.md) execute is implemented here. No directory
 under `pkg` is a `main` package, so this subtree is only reachable through the
 `cmd/` entry points or through the test suites.
 
 The packages fall into four layers:
 
-- **Controller implementations** — [`./controllers/README.md`](./controllers/README.md)
+- **Controller implementations** — [`./controllers/EGM.md`](./controllers/EGM.md)
   holds every reconciler plus the shared constants package consumed by all of
   them.
-- **Domain libraries** — [`./conversion/README.md`](./conversion/README.md)
+- **Domain libraries** — [`./conversion/EGM.md`](./conversion/EGM.md)
   translates machine objects between Machine API and Cluster API,
-  [`./revisiongenerator/README.md`](./revisiongenerator/README.md) renders
+  [`./revisiongenerator/EGM.md`](./revisiongenerator/EGM.md) renders
   provider manifests into installer revisions, and
-  [`./providerimages/README.md`](./providerimages/README.md) maps provider image
+  [`./providerimages/EGM.md`](./providerimages/EGM.md) maps provider image
   references to the manifests mounted from those images.
-- **Cluster-surface adapters** — [`./operatorstatus/README.md`](./operatorstatus/README.md)
+- **Cluster-surface adapters** — [`./operatorstatus/EGM.md`](./operatorstatus/EGM.md)
   publishes controller health as `cluster-api` `ClusterOperator` sub-conditions,
-  [`./webhook/README.md`](./webhook/README.md) validates Cluster API `Cluster`
-  objects, and [`./crdchecker/README.md`](./crdchecker/README.md) performs the
+  [`./webhook/EGM.md`](./webhook/EGM.md) validates Cluster API `Cluster`
+  objects, and [`./crdchecker/EGM.md`](./crdchecker/EGM.md) performs the
   CRD compatibility check used by the compatibility-requirements operand.
-- **Shared plumbing** — [`./commoncmdoptions/README.md`](./commoncmdoptions/README.md)
-  builds the manager from CLI flags, [`./util/README.md`](./util/README.md)
+- **Shared plumbing** — [`./commoncmdoptions/EGM.md`](./commoncmdoptions/EGM.md)
+  builds the manager from CLI flags, [`./util/EGM.md`](./util/EGM.md)
   provides flat cross-package helpers, and
-  [`./admissionpolicy/README.md`](./admissionpolicy/README.md) supplies
+  [`./admissionpolicy/EGM.md`](./admissionpolicy/EGM.md) supplies
   ValidatingAdmissionPolicy fixtures for envtest suites. Test-only harnesses
   (`./test`, `./admissionpolicy/testutils`) are documented as boundaries only.
 
 ## Subdirectories & Boundaries
 
-- controllers: [./controllers/README.md](./controllers/README.md) — reconcilers
+- controllers: [./controllers/EGM.md](./controllers/EGM.md) — reconcilers
   grouped by the binary that registers them, plus `common_consts.go`.
-- conversion: [./conversion/README.md](./conversion/README.md) — pure
+- conversion: [./conversion/EGM.md](./conversion/EGM.md) — pure
   Machine API ↔ Cluster API conversion library.
-- admissionpolicy: [./admissionpolicy/README.md](./admissionpolicy/README.md) —
+- admissionpolicy: [./admissionpolicy/EGM.md](./admissionpolicy/EGM.md) —
   test-only ValidatingAdmissionPolicy helpers. Its `testutils` subdirectory is
   test-only and has no separate contract.
 - test: envtest harness consumed by controller suites (fixture builders,
@@ -44,18 +44,18 @@ The packages fall into four layers:
   it has no contract file: `cleanup.go`, `conditions.go`, `crdbuilder.go`,
   `envtest.go`, `matchers.go`, `namespace_cleanup.go`, `object_builder.go`,
   `provider_fixtures.go`, `schema_builder.go`, `warninghandler.go`.
-- commoncmdoptions: [./commoncmdoptions/README.md](./commoncmdoptions/README.md) —
+- commoncmdoptions: [./commoncmdoptions/EGM.md](./commoncmdoptions/EGM.md) —
   operator CLI/manager bootstrapping.
-- crdchecker: [./crdchecker/README.md](./crdchecker/README.md) — CRD
+- crdchecker: [./crdchecker/EGM.md](./crdchecker/EGM.md) — CRD
   compatibility checking via `crdify`.
-- operatorstatus: [./operatorstatus/README.md](./operatorstatus/README.md) —
+- operatorstatus: [./operatorstatus/EGM.md](./operatorstatus/EGM.md) —
   ClusterOperator sub-condition publishing and watch predicates.
-- providerimages: [./providerimages/README.md](./providerimages/README.md) —
+- providerimages: [./providerimages/EGM.md](./providerimages/EGM.md) —
   provider manifest discovery from mounted provider images.
-- revisiongenerator: [./revisiongenerator/README.md](./revisiongenerator/README.md) —
+- revisiongenerator: [./revisiongenerator/EGM.md](./revisiongenerator/EGM.md) —
   content-addressed `InstallerRevision` rendering.
-- util: [./util/README.md](./util/README.md) — flat shared helpers.
-- webhook: [./webhook/README.md](./webhook/README.md) — Cluster API `Cluster`
+- util: [./util/EGM.md](./util/EGM.md) — flat shared helpers.
+- webhook: [./webhook/EGM.md](./webhook/EGM.md) — Cluster API `Cluster`
   admission validation.
 
 ## Global Invariants

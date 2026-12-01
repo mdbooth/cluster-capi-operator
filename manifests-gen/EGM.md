@@ -187,7 +187,7 @@ vendors it.
 - `customizations_test.go` — table-driven tests for the transformations
 - `kustomization.yaml`, `kustomize-values.yaml` — the consumer-facing kustomize `Component`
 - `transformers/exclude-resources.yaml`, `transformers/rename-resources.yaml` — optional kustomize transformers embedded via `//go:embed transformers/*.yaml` so `go mod vendor` copies them into consumer repos [`manifests-gen/main.go:embed`]
-- [providermetadata](./providermetadata/README.md) — the `metadata.yaml` schema shared with the operator
+- [providermetadata](./providermetadata/EGM.md) — the `metadata.yaml` schema shared with the operator
 
 ### Embedded transformers (`transformers/`)
 

@@ -26,7 +26,7 @@ Design notes: [docs/controllers/upgradeable.md](../../../docs/controllers/upgrad
 - `UpgradeableResult`: `operatorstatus.ReconcileResult` carrying the assessment verdict - [result.go:UpgradeableResult]
 - `(UpgradeableResult).WithUpgradeable(status, reason, message)`: attaches the `Upgradeable` condition - [result.go:WithUpgradeable]
 - `resolveTarget(cv) (*configv1.Release, error)`: selects the next minor payload to assess - [target.go:resolveTarget]
-- `[pods](./pods/README.md)`: shared entrypoint contract for the two assessment pods, including their labels, owner reference, and retry loop - [pods/common.go:Run]
+- `[pods](./pods/EGM.md)`: shared entrypoint contract for the two assessment pods, including their labels, owner reference, and retry loop - [pods/common.go:Run]
 
 ## Invariants
 

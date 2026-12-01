@@ -20,9 +20,9 @@ The repository hosts four functions that are operationally distinct:
 | Migration controllers | `machine-api-migration` manager | `openshift-cluster-api` | `MachineAPIMigration*` |
 
 Two further concerns are cross-cutting rather than functions: `manifests-gen`, a
-build-time manifest transformer ([../manifests-gen/README.md](../manifests-gen/README.md)),
+build-time manifest transformer ([../manifests-gen/EGM.md](../manifests-gen/EGM.md)),
 and the OpenShift Tests Extension binary, which packages e2e suites for CI test
-discovery ([../openshift-tests-extension/README.md](../openshift-tests-extension/README.md)).
+discovery ([../openshift-tests-extension/EGM.md](../openshift-tests-extension/EGM.md)).
 
 The split is not how the code grew; it is how it has to be operated. Each
 function has a different blast radius, a different audience, and a different
@@ -42,7 +42,7 @@ without that install breaking the workload that was already there.
 The CRD Compatibility Operator exists to make that upgrade safe. It reads
 `CompatibilityRequirement` objects, records the schema a requirement points at,
 and then validates and prunes objects at admission time
-([../pkg/controllers/crdcompatibility/README.md](../pkg/controllers/crdcompatibility/README.md)).
+([../pkg/controllers/crdcompatibility/EGM.md](../pkg/controllers/crdcompatibility/EGM.md)).
 Nothing about that job is Cluster API specific — it would serve any operator —
 and it must not have an architectural dependency on the Cluster API operator
 components. Today it does not: no package under `pkg/controllers/crdcompatibility*`,
@@ -73,7 +73,7 @@ they own in `ClusterAPI.spec.unmanagedCustomResourceDefinitions` — a sticky li
 (items cannot be removed once added, up to 128 entries)
 ([../vendor/github.com/openshift/api/operator/v1/types_clusterapi.go:UnmanagedCustomResourceDefinitions](../vendor/github.com/openshift/api/operator/v1/types_clusterapi.go)).
 For each listed CRD the installer does three things and nothing else
-([../pkg/controllers/installer/README.md](../pkg/controllers/installer/README.md)):
+([../pkg/controllers/installer/EGM.md](../pkg/controllers/installer/EGM.md)):
 
 - it **drops the CRD from the objects it applies**, so the manifest from the
   provider image never becomes a structural change to the existing CRD;
@@ -176,7 +176,7 @@ rights there amount to installing code with cluster-admin reach. See
 
 The runtime controllers make the running cluster's own Cluster API objects true:
 the core `Cluster` representing this cluster, its infrastructure cluster object,
-and the worker user data secret ([../pkg/controllers/corecluster/README.md](../pkg/controllers/corecluster/README.md)).
+and the worker user data secret ([../pkg/controllers/corecluster/EGM.md](../pkg/controllers/corecluster/EGM.md)).
 They are the Cluster API equivalent of the Machine API controllers that already
 configure the cluster, and they are expected to run continuously for the life of
 the cluster. They are namespace-scoped by design and hold no elevated
@@ -188,7 +188,7 @@ The migration controllers exist because the two APIs coexist: a machine or
 machine set has exactly one authoritative side (`status.authoritativeAPI`), and
 the controllers hand authority over on request and then keep both objects
 identical until the non-authoritative side is removed
-([../pkg/controllers/machinesync/README.md](../pkg/controllers/machinesync/README.md)).
+([../pkg/controllers/machinesync/EGM.md](../pkg/controllers/machinesync/EGM.md)).
 They are transitional in purpose but long-lived in practice: the window during
 which a cluster runs both APIs is measured in releases, not minutes. They share
 the runtime namespace because they mutate the same objects, but they are kept as
@@ -233,7 +233,7 @@ without ever modifying them.
 `manifests-gen` is a build-time tool, not a running component: it turns upstream
 provider manifests into the OpenShift-shaped profile directories that the
 installer later applies, and it ships no runtime behaviour
-([../manifests-gen/README.md](../manifests-gen/README.md)). It is also consumed by
+([../manifests-gen/EGM.md](../manifests-gen/EGM.md)). It is also consumed by
 the provider forks, which vendors it, which is why its contract is documented to
 the same standard as runtime code.
 
@@ -242,7 +242,7 @@ operator behaviour, it exposes the e2e suites of the components in this
 repository (and, through them, of the providers) as OTE suites so that OpenShift
 CI can discover and run them. Its suites are the reason a new test here can start
 running in other repositories' jobs without any change to those repositories —
-see [../openshift-tests-extension/README.md](../openshift-tests-extension/README.md).
+see [../openshift-tests-extension/EGM.md](../openshift-tests-extension/EGM.md).
 
 ## Invariants and how they are held
 
@@ -255,7 +255,7 @@ The boundaries above are stated as invariants in
 - namespaced controller caches in the runtime managers;
 - the unmanaged-CRD path: an administrator-listed CRD is dropped from the applied
   objects, recorded as a `CompatibilityRequirement`, and skipped during teardown
-  ([../pkg/controllers/installer/README.md](../pkg/controllers/installer/README.md));
+  ([../pkg/controllers/installer/EGM.md](../pkg/controllers/installer/EGM.md));
 - the namespace selector on every OpenShift-generated requirement, which confines
   object validation and pruning to `openshift-cluster-api`
   ([../pkg/controllers/installer/compatibility.go:buildCompatibilityRequirement](../pkg/controllers/installer/compatibility.go)).

@@ -17,7 +17,7 @@ Design notes: [docs/controllers/crd-compatibility-checker-operator.md](../../../
 - `(*CRDCompatibilityOperatorController).SetupWithManager(mgr)`: watches the cluster `Infrastructure` and both operand objects - [controller.go:SetupWithManager]
 - `(*CRDCompatibilityOperatorController).Reconcile(ctx, req)`: derives the topology and reconciles the operand - [controller.go:Reconcile]
 - `buildDesiredDeployment(namespace, image, replicas)`, `buildDesiredPDB(namespace)`: overlay dynamic fields onto the embedded manifests - [resources.go:buildDesiredDeployment]
-- `[bindata](./bindata/README.md)`: generated embedded operand manifests
+- `[bindata](./bindata/EGM.md)`: generated embedded operand manifests
 
 ## Invariants
 

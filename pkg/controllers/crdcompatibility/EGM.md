@@ -31,11 +31,11 @@ generated webhook configurations verbatim and never widened
 - `(*CompatibilityRequirementReconciler).Reconcile(ctx, req)`: reconciles the requirement and writes its status - [reconcile.go:Reconcile]
 - `crdRequirementValidator`: admission validator for `CompatibilityRequirement` objects - [crdcompatibility_webhook.go:crdRequirementValidator]
 - `finalizerName`: `compatibilityrequirement.operator.openshift.io/finalizer` - [finalizer.go:finalizerName]
-- `[bindata](./bindata/README.md)`: generated embedded webhook manifests
-- `[crdvalidation](./crdvalidation/README.md)`: CRD admission webhook validating CRDs against requirements
-- `[index](./index/README.md)`: `status.crdName` field index shared by controller and webhooks
-- `[objectpruning](./objectpruning/README.md)`: mutating webhook pruning fields absent from the compatibility schema
-- `[objectvalidation](./objectvalidation/README.md)`: validating webhook validating custom resources against the compatibility schema
+- `[bindata](./bindata/EGM.md)`: generated embedded webhook manifests
+- `[crdvalidation](./crdvalidation/EGM.md)`: CRD admission webhook validating CRDs against requirements
+- `[index](./index/EGM.md)`: `status.crdName` field index shared by controller and webhooks
+- `[objectpruning](./objectpruning/EGM.md)`: mutating webhook pruning fields absent from the compatibility schema
+- `[objectvalidation](./objectvalidation/EGM.md)`: validating webhook validating custom resources against the compatibility schema
 
 ## Invariants
 

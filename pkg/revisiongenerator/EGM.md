@@ -4,7 +4,7 @@
 
 Renders Cluster API provider manifests into an `InstallerRevision`: a content-addressed,
 reproducible snapshot of the objects the operator will apply to the cluster. Manifests are
-read from provider images (see [`../providerimages/README.md`](../providerimages/README.md)),
+read from provider images (see [`../providerimages/EGM.md`](../providerimages/EGM.md)),
 variable-substituted, labelled as operator-managed, hashed, and then given a revision name
 and index.
 

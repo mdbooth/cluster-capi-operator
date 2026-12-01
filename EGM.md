@@ -29,11 +29,11 @@ history of the CRD Compatibility Operator are in
 
 | Function | Purpose | Implemented by | Contracts |
 | --- | --- | --- | --- |
-| CRD Compatibility Operator | Serves the `CompatibilityRequirement` validating and mutating webhooks, checking object and CRD changes against a recorded schema. Exists so that a cluster already running its own Cluster API workload for other clusters can be upgraded to a release that also self-manages this cluster's infrastructure, without disturbing it; deliberately independent of every other function here. | `crd-compatibility-checker-operator` (manages the operand) and `crd-compatibility-checker` (the operand); `pkg/controllers/crdcompatibility*`, `pkg/crdchecker` | [./cmd/crd-compatibility-checker-operator/README.md](./cmd/crd-compatibility-checker-operator/README.md), [./pkg/controllers/crdcompatibility/README.md](./pkg/controllers/crdcompatibility/README.md) |
-| CAPI Operator (installer) | Installs and upgrades the Cluster API components and providers that the rest of the system runs on. Highly privileged by necessity. | `capi-operator` (operator status, upgrade assessment, `capi-installer` Deployment) and `capi-installer` (renders provider manifests into revisions and applies them); `pkg/controllers/{installer,revision,installerdeployment,upgradeable}`, `pkg/providerimages`, `pkg/revisiongenerator` | [./cmd/capi-operator/README.md](./cmd/capi-operator/README.md), [./cmd/capi-installer/README.md](./cmd/capi-installer/README.md), [./pkg/controllers/installer/README.md](./pkg/controllers/installer/README.md) |
-| Runtime CAPI controllers | Configures the Cluster API resources the running cluster needs: the cluster's own `Cluster`, its infrastructure cluster object, and the worker user data secret, kept in step with the Machine API equivalents. | `capi-controllers`; `pkg/controllers/{corecluster,infracluster,secretsync}`, `pkg/webhook` | [./cmd/capi-controllers/README.md](./cmd/capi-controllers/README.md), [./pkg/controllers/corecluster/README.md](./pkg/controllers/corecluster/README.md) |
-| Migration controllers | Hands machine and machine set objects over between Machine API and Cluster API, then keeps the two APIs' objects synchronized while both exist. | `machine-api-migration`; `pkg/controllers/{machinemigration,machinesetmigration,machinesync,machinesetsync}`, `pkg/conversion` | [./cmd/machine-api-migration/README.md](./cmd/machine-api-migration/README.md), [./pkg/controllers/machinesync/README.md](./pkg/controllers/machinesync/README.md), [./pkg/conversion/README.md](./pkg/conversion/README.md) |
-| Tooling (`manifests-gen`) | Turns upstream provider manifests into the OpenShift-shaped, per-profile manifest directories the installer applies. Build-time only, ships no runtime behaviour, and is vendored by the provider forks. | `manifests-gen` (a separate Go module); `manifests-gen/` | [./manifests-gen/README.md](./manifests-gen/README.md) |
+| CRD Compatibility Operator | Serves the `CompatibilityRequirement` validating and mutating webhooks, checking object and CRD changes against a recorded schema. Exists so that a cluster already running its own Cluster API workload for other clusters can be upgraded to a release that also self-manages this cluster's infrastructure, without disturbing it; deliberately independent of every other function here. | `crd-compatibility-checker-operator` (manages the operand) and `crd-compatibility-checker` (the operand); `pkg/controllers/crdcompatibility*`, `pkg/crdchecker` | [./cmd/crd-compatibility-checker-operator/EGM.md](./cmd/crd-compatibility-checker-operator/EGM.md), [./pkg/controllers/crdcompatibility/EGM.md](./pkg/controllers/crdcompatibility/EGM.md) |
+| CAPI Operator (installer) | Installs and upgrades the Cluster API components and providers that the rest of the system runs on. Highly privileged by necessity. | `capi-operator` (operator status, upgrade assessment, `capi-installer` Deployment) and `capi-installer` (renders provider manifests into revisions and applies them); `pkg/controllers/{installer,revision,installerdeployment,upgradeable}`, `pkg/providerimages`, `pkg/revisiongenerator` | [./cmd/capi-operator/EGM.md](./cmd/capi-operator/EGM.md), [./cmd/capi-installer/EGM.md](./cmd/capi-installer/EGM.md), [./pkg/controllers/installer/EGM.md](./pkg/controllers/installer/EGM.md) |
+| Runtime CAPI controllers | Configures the Cluster API resources the running cluster needs: the cluster's own `Cluster`, its infrastructure cluster object, and the worker user data secret, kept in step with the Machine API equivalents. | `capi-controllers`; `pkg/controllers/{corecluster,infracluster,secretsync}`, `pkg/webhook` | [./cmd/capi-controllers/EGM.md](./cmd/capi-controllers/EGM.md), [./pkg/controllers/corecluster/EGM.md](./pkg/controllers/corecluster/EGM.md) |
+| Migration controllers | Hands machine and machine set objects over between Machine API and Cluster API, then keeps the two APIs' objects synchronized while both exist. | `machine-api-migration`; `pkg/controllers/{machinemigration,machinesetmigration,machinesync,machinesetsync}`, `pkg/conversion` | [./cmd/machine-api-migration/EGM.md](./cmd/machine-api-migration/EGM.md), [./pkg/controllers/machinesync/EGM.md](./pkg/controllers/machinesync/EGM.md), [./pkg/conversion/EGM.md](./pkg/conversion/EGM.md) |
+| Tooling (`manifests-gen`) | Turns upstream provider manifests into the OpenShift-shaped, per-profile manifest directories the installer applies. Build-time only, ships no runtime behaviour, and is vendored by the provider forks. | `manifests-gen` (a separate Go module); `manifests-gen/` | [./manifests-gen/EGM.md](./manifests-gen/EGM.md) |
 
 The functions are separated operationally as well as in code: each has its own
 feature gate, and each has its own namespace except the runtime and migration
@@ -47,7 +47,7 @@ above: `bin/cluster-capi-operator-tests-ext`. It implements no operator
 behaviour; it packages the e2e suites of the components in this repository as OTE
 suites so that OpenShift CI discovers and runs them, which is how a test added
 here begins running in other repositories' jobs without those repositories
-changing [`./openshift-tests-extension/README.md`](./openshift-tests-extension/README.md).
+changing [`./openshift-tests-extension/EGM.md`](./openshift-tests-extension/EGM.md).
 
 ### Architectural data flows
 
@@ -57,9 +57,9 @@ changing [`./openshift-tests-extension/README.md`](./openshift-tests-extension/R
   boxcutter phases [`pkg/controllers/revision/revision_controller.go:Reconcile`,
   `pkg/controllers/installer/boxcutter.go:toBoxcutterRevision`]. How the image
   reference is discovered belongs to
-  [`pkg/providerimages/README.md`](./pkg/providerimages/README.md).
+  [`pkg/providerimages/EGM.md`](./pkg/providerimages/EGM.md).
 - **Migration**: a Machine API object plus its infrastructure object is converted
-  to the Cluster API pair and back [`pkg/conversion/README.md`](./pkg/conversion/README.md),
+  to the Cluster API pair and back [`pkg/conversion/EGM.md`](./pkg/conversion/EGM.md),
   with `status.authoritativeAPI` and `status.synchronizedGeneration` deciding
   which side is authoritative
   [`pkg/controllers/synccommon/migratestatus.go:ApplyAuthoritativeAPI`].
@@ -235,20 +235,20 @@ make build && ./bin/capi-controllers
 
 ## Subdirectories & System Boundaries
 
-- cmd: [./cmd/README.md](./cmd/README.md) — the manager, operand, assessment-pod,
+- cmd: [./cmd/EGM.md](./cmd/EGM.md) — the manager, operand, assessment-pod,
   and tooling entry points, with their manager names, leader-election leases and
   registered controllers.
-- pkg: [./pkg/README.md](./pkg/README.md) — the library half of the module:
+- pkg: [./pkg/EGM.md](./pkg/EGM.md) — the library half of the module:
   controllers, the Machine API ↔ Cluster API conversion library, provider image
   discovery, revision rendering, ClusterOperator status publishing and webhooks.
-- e2e: [./e2e/README.md](./e2e/README.md) — live-cluster Ginkgo/Gomega suites and
+- e2e: [./e2e/EGM.md](./e2e/EGM.md) — live-cluster Ginkgo/Gomega suites and
   the shared `framework` helper library.
-- hack: [./hack/README.md](./hack/README.md) — Makefile-invoked development and
+- hack: [./hack/EGM.md](./hack/EGM.md) — Makefile-invoked development and
   CI scripts, including per-platform cluster creation and rebasebot hooks.
-- manifests-gen: [./manifests-gen/README.md](./manifests-gen/README.md) — the
+- manifests-gen: [./manifests-gen/EGM.md](./manifests-gen/EGM.md) — the
   standalone transformer that converts upstream provider manifests into
   OpenShift-compatible per-profile `manifests.yaml` output.
-- openshift-tests-extension: [./openshift-tests-extension/README.md](./openshift-tests-extension/README.md) —
+- openshift-tests-extension: [./openshift-tests-extension/EGM.md](./openshift-tests-extension/EGM.md) —
   the separate Go module that builds `cluster-capi-operator-tests-ext` for
   OpenShift test discovery.
 - admission-policies: hand-written `ValidatingAdmissionPolicy` inputs rendered
