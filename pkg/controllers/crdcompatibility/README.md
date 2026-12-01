@@ -13,6 +13,16 @@ The controller owns only the requirement and the webhook configurations derived
 from it. Schema comparison lives in `pkg/crdchecker`; the admission handlers live
 in the child packages.
 
+The checker is deliberately workload-agnostic: a requirement supplies the schema to
+enforce and the selectors that bound enforcement, and this controller applies
+exactly that. It has no knowledge of, and no dependency on, whatever operator
+recorded the requirement. Object validation and pruning are bounded by the
+requirement's `objectSchemaValidation` selectors, which are copied into the
+generated webhook configurations verbatim and never widened
+[`crdcompatibility_webhook.go:deepCopyLabelSelector`,
+`objectvalidation/webhook.go:ValidatingWebhookConfigurationFor`,
+`objectpruning/webhook.go:MutatingWebhookConfigurationFor`].
+
 ## Interface
 
 - `NewCompatibilityRequirementReconciler(client) *CompatibilityRequirementReconciler`: constructor - [controller.go:NewCompatibilityRequirementReconciler]
@@ -33,6 +43,8 @@ in the child packages.
 - A webhook configuration of the same name that is not controlled by the requirement is a terminal `OwnershipConflict`: the controller refuses to take over an object it does not own - [reconcile.go:ensureObjectValidationWebhook]
 - Removal only deletes webhook configurations the requirement controls, and deletion is a no-op when they are already gone - [reconcile.go:removeObjectValidationWebhook]
 - Object validation is considered enabled when any of action, match conditions, namespace selector, or object selector is set; when disabled, both webhooks are removed - [reconcile.go:isObjectValidationWebhookEnabled]
+- The requirement's `namespaceSelector`/`objectSelector` are copied verbatim into the generated webhook configuration, so the controller never widens the scope a requirement declares - [crdcompatibility_webhook.go:deepCopyLabelSelector]
+- Nothing outside the requirement drives scope: enforcement covers only the object type named by `status.crdName` and only the namespaces/objects the requirement's selectors match - [objectvalidation/webhook.go:ValidatingWebhookConfigurationFor]
 - Only YAML compatibility CRD data is supported; any other type is a terminal `ConfigurationError` - [reconcile.go:parseCompatibilityCRD]
 - Compatibility is checked only when both the compatibility CRD and the live CRD are present; a missing live CRD is not an error at reconcile time - [reconcile.go:checkCompatibilityRequirement]
 - Status is skipped while the object is being deleted and no longer carries the finalizer - [status.go:writeStatus]

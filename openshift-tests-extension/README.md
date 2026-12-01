@@ -60,10 +60,14 @@ lands in, and therefore which nightly conformance job picks it up via the
 | `Label("Serial")` | `capio/serial` | `openshift/conformance/serial` |
 | `Label("Disruptive")` | `capio/disruptive` | `openshift/disruptive-longrunning` |
 
-A test is included in a periodic run when **both** of these are true:
-
-1. The cluster's effective feature-gate status enables the test's feature gate
-2. The job runs the matching parent suite (e.g. `openshift/conformance/serial`)
+A test runs in **any** OpenShift CI job that runs the suite named in its
+`Parents` entry — presubmit, postsubmit or periodic, in this repository or any
+other payload repository — provided the cluster's effective feature-gate status
+enables the test's feature gate
+[`openshift-tests-extension/cmd/main.go:AddSuite`]. Adding a test here is
+therefore not a local change: a default-labelled test joins
+`openshift/conformance/parallel`, so it starts running in every job in the
+payload that runs that suite, without those jobs or repositories changing.
 
 **Environment labels are auto-translated.** Ginkgo labels with specific prefixes
 are automatically translated into OTE environment selectors in

@@ -4,12 +4,12 @@
 
 Thin wrapper around [`sigs.k8s.io/crdify`](https://github.com/openshift/crdify) that decides
 whether a target CustomResourceDefinition is compatible with a "requirement" CRD recorded
-earlier. It is the comparison engine behind the Cluster API CRD compatibility checker
-controllers in `pkg/controllers/crdcompatibility`, which gate upgrades on whether a CRD
-would break a user-declared compatibility requirement.
+earlier. It is the comparison engine used by the CRD compatibility controller and its CRD
+webhook in `pkg/controllers/crdcompatibility`; it returns a verdict and holds no opinion
+about what a caller does with one.
 
 On top of the crdify defaults this package registers one custom validation,
-`servedVersionRemoval`, because the operator must be able to assert against *any* served
+`servedVersionRemoval`, because a caller must be able to assert against *any* served
 version listed in a compatibility requirement, not only the storage version.
 
 ## Interface

@@ -47,6 +47,7 @@ Design notes: [docs/controllers/revision-installer.md](../../../docs/controllers
 - After injection the pod template is stamped with a `<domain>/proxy-config-hash` annotation holding a SHA-256 of the injected variables, so a proxy change rolls the workload - [proxy.go:proxyConfigHashAnnotation]
 - The generated `CompatibilityRequirement` for an unmanaged CRD is named `ccapio-<crd name>-<revision index>` and is a terminal error when that name would exceed the 253 character limit - [compatibility.go:buildCompatibilityRequirement]
 - That requirement freezes the defaulted CRD as YAML, sets `requiredVersions.defaultSelection` to `StorageOnly`, sets both CRD and object validation to `Deny`, and limits object validation to the `kubernetes.io/metadata.name=openshift-cluster-api` namespace - [compatibility.go:buildCompatibilityRequirement]
+- Enforcement is not done here. This controller writes the `CompatibilityRequirement` and then waits: nothing in this package compares schemas or serves admission, so the compatibility phase only completes once the CRD Compatibility Operator reports the requirement `Admitted` and `Compatible` - [probes.go:progressProbe]. The behaviour being relied on is contracted in [../crdcompatibility/README.md](../crdcompatibility/README.md); a change to how requirements are enforced there is a change to what this phase guarantees.
 
 ## Side Effects
 

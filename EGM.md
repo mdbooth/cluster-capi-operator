@@ -13,46 +13,56 @@ the relevant gates enabled before any Cluster API provider is installed — see
 
 ## System Overview
 
-The operator is the bridge between OpenShift's Machine API (MAPI) and the
-upstream Cluster API (CAPI). It runs two long-lived control planes plus a
-migration control plane, each as a separate manager binary built from `cmd/`
-through the Makefile `bin/%` pattern:
+The operator bridges OpenShift's Machine API (MAPI) and the upstream Cluster API
+(CAPI). The Cluster API components it installs exist for one purpose: managing
+**this cluster's own infrastructure**. They are never used to manage other
+clusters, and taking over a pre-existing Cluster API installation that manages
+other clusters is not a goal [docs/architecture.md](docs/architecture.md#coexistence-different-jobs-not-a-migration-path). It is organised around four functions plus a build-time tooling
+component, and every package, binary and manifest set in this repository
+implements one of them or is shared plumbing used by several — the code split
+follows the functions, not the binaries, because two of the functions span more
+than one manager. The reasoning behind the split, the privilege model and the
+history of the CRD Compatibility Operator are in
+[`docs/architecture.md`](docs/architecture.md).
 
-- `capi-operator` publishes the operator's own `ClusterOperator` status, and
-  manages the `capi-installer` Deployment
-  (`pkg/controllers/installerdeployment/deployment.go:deploymentName`) and the
-  upgrade-assessment Pods (`pkg/controllers/upgradeable/upgradeable_controller.go:Reconcile`).
-- `capi-installer` discovers provider images mounted into its pod
-  (`pkg/providerimages`), renders them into content-addressed revisions that it
-  records in `ClusterAPI.status.revisions`
-  (`pkg/controllers/revision/revision_controller.go:Reconcile`), and applies the
-  rendered objects itself through boxcutter phases
-  (`pkg/controllers/installer/boxcutter.go:toBoxcutterRevision`).
-- `capi-controllers` keeps the management cluster's own Cluster API `Cluster`,
-  its infrastructure cluster object, and the worker user data secret in sync
-  with the Machine API equivalents.
-- `machine-api-migration` performs the handover and continuous synchronization
-  between Machine API and Cluster API machine and machine set objects.
+### Functional components
 
-Two further binaries are compatibility tooling rather than reconcilers of the
-main cluster: `crd-compatibility-checker-operator` manages the
-crd-compatibility-checker operand Deployment (and its PDB) that serves the
-`CompatibilityRequirement` webhooks, and `crd-compatibility-checker` is that
-operand's manager. Two short-lived assessment pod entrypoints
-(`upgradeable-compatibility-requirements`, `upgradeable-payload-images-extractor`)
-run inside the upgrade assessment workflow. The `manifests-gen` build target and
-`bin/cluster-capi-operator-tests-ext` are tooling binaries.
+| Function | Purpose | Implemented by | Contracts |
+| --- | --- | --- | --- |
+| CRD Compatibility Operator | Serves the `CompatibilityRequirement` validating and mutating webhooks, checking object and CRD changes against a recorded schema. Exists so that a cluster already running its own Cluster API workload for other clusters can be upgraded to a release that also self-manages this cluster's infrastructure, without disturbing it; deliberately independent of every other function here. | `crd-compatibility-checker-operator` (manages the operand) and `crd-compatibility-checker` (the operand); `pkg/controllers/crdcompatibility*`, `pkg/crdchecker` | [./cmd/crd-compatibility-checker-operator/README.md](./cmd/crd-compatibility-checker-operator/README.md), [./pkg/controllers/crdcompatibility/README.md](./pkg/controllers/crdcompatibility/README.md) |
+| CAPI Operator (installer) | Installs and upgrades the Cluster API components and providers that the rest of the system runs on. Highly privileged by necessity. | `capi-operator` (operator status, upgrade assessment, `capi-installer` Deployment) and `capi-installer` (renders provider manifests into revisions and applies them); `pkg/controllers/{installer,revision,installerdeployment,upgradeable}`, `pkg/providerimages`, `pkg/revisiongenerator` | [./cmd/capi-operator/README.md](./cmd/capi-operator/README.md), [./cmd/capi-installer/README.md](./cmd/capi-installer/README.md), [./pkg/controllers/installer/README.md](./pkg/controllers/installer/README.md) |
+| Runtime CAPI controllers | Configures the Cluster API resources the running cluster needs: the cluster's own `Cluster`, its infrastructure cluster object, and the worker user data secret, kept in step with the Machine API equivalents. | `capi-controllers`; `pkg/controllers/{corecluster,infracluster,secretsync}`, `pkg/webhook` | [./cmd/capi-controllers/README.md](./cmd/capi-controllers/README.md), [./pkg/controllers/corecluster/README.md](./pkg/controllers/corecluster/README.md) |
+| Migration controllers | Hands machine and machine set objects over between Machine API and Cluster API, then keeps the two APIs' objects synchronized while both exist. | `machine-api-migration`; `pkg/controllers/{machinemigration,machinesetmigration,machinesync,machinesetsync}`, `pkg/conversion` | [./cmd/machine-api-migration/README.md](./cmd/machine-api-migration/README.md), [./pkg/controllers/machinesync/README.md](./pkg/controllers/machinesync/README.md), [./pkg/conversion/README.md](./pkg/conversion/README.md) |
+| Tooling (`manifests-gen`) | Turns upstream provider manifests into the OpenShift-shaped, per-profile manifest directories the installer applies. Build-time only, ships no runtime behaviour, and is vendored by the provider forks. | `manifests-gen` (a separate Go module); `manifests-gen/` | [./manifests-gen/README.md](./manifests-gen/README.md) |
 
-The installation data flow is: provider image reference → manifests mounted in
-the installer pod (`pkg/providerimages`) → rendered revision whose content is
-hashed into `ContentID()` (`pkg/revisiongenerator`) → `ClusterAPI.status.revisions`
-(`pkg/controllers/revision/revision_controller.go:Reconcile`) → boxcutter phases
-that apply the rendered objects straight to the cluster
-(`pkg/controllers/installer/boxcutter.go:toBoxcutterRevision`). The migration data flow
-is: Machine API object + infrastructure object → `pkg/conversion` →
-Cluster API object, and the reverse, with `status.authoritativeAPI` and
-`status.synchronizedGeneration` (via `pkg/controllers/synccommon`) deciding
-which side is authoritative.
+The functions are separated operationally as well as in code: each has its own
+feature gate, and each has its own namespace except the runtime and migration
+functions, which share `openshift-cluster-api`; the installer's credentials are
+not available to the others (see [Global Invariants](#global-invariants)). Two
+short-lived assessment pod entrypoints (`upgradeable-compatibility-requirements`,
+`upgradeable-payload-images-extractor`) belong to the installer function.
+
+One binary is deliberately cross-function rather than belonging to a single row
+above: `bin/cluster-capi-operator-tests-ext`. It implements no operator
+behaviour; it packages the e2e suites of the components in this repository as OTE
+suites so that OpenShift CI discovers and runs them, which is how a test added
+here begins running in other repositories' jobs without those repositories
+changing [`./openshift-tests-extension/README.md`](./openshift-tests-extension/README.md).
+
+### Architectural data flows
+
+- **Installation**: a provider image reference resolves to that provider's
+  manifests, which are rendered into a content-addressed `InstallerRevision`,
+  recorded in `ClusterAPI.status.revisions` and applied to the cluster as ordered
+  boxcutter phases [`pkg/controllers/revision/revision_controller.go:Reconcile`,
+  `pkg/controllers/installer/boxcutter.go:toBoxcutterRevision`]. How the image
+  reference is discovered belongs to
+  [`pkg/providerimages/README.md`](./pkg/providerimages/README.md).
+- **Migration**: a Machine API object plus its infrastructure object is converted
+  to the Cluster API pair and back [`pkg/conversion/README.md`](./pkg/conversion/README.md),
+  with `status.authoritativeAPI` and `status.synchronizedGeneration` deciding
+  which side is authoritative
+  [`pkg/controllers/synccommon/migratestatus.go:ApplyAuthoritativeAPI`].
 
 ### Managed resources
 
@@ -80,6 +90,7 @@ represents current cluster, it is treated as management and workload cluster at 
 - [CRD Compatibility Checker Operator](docs/controllers/crd-compatibility-checker-operator.md)
 - [Revision installer](docs/controllers/revision-installer.md)
 - [Upgradeable (upgrade assessment)](docs/controllers/upgradeable.md)
+- [Architecture: functional split, privilege model and history](docs/architecture.md)
 
 ### Feature gates
 
@@ -253,6 +264,53 @@ make build && ./bin/capi-controllers
 
 ## Global Invariants
 
+- **The CRD Compatibility Operator is architecturally independent.** No package
+  under `pkg/controllers/crdcompatibility*`, `pkg/crdchecker` or either of its
+  binaries imports the installer, revision, runtime-cluster or migration
+  controller packages; it depends only on shared plumbing (`pkg/util`,
+  `pkg/commoncmdoptions`) and the shared namespace constants. It also has its own
+  feature gate (`CRDCompatibilityRequirementOperator`) and its own namespace
+  [`pkg/controllers/common_consts.go:DefaultCRDCompatibilityCheckerNamespace`].
+- **The installer is privileged and must stay operationally independent of the
+  runtime components.** The `capi-installer` ServiceAccount is bound to the
+  `openshift-capi-installer` ClusterRole, which grants `*` on `*` because it must
+  create arbitrary provider objects
+  [`manifests/0000_30_cluster-api-operator_03_capi-installer-clusterrole.yaml:rules`,
+  `manifests/0000_30_cluster-api-operator_04_capi-installer-clusterrolebinding.yaml:roleRef`].
+  Nothing in the runtime or migration path may require those credentials, and the
+  installer itself must not depend on runtime controllers having run.
+- **Namespace access is the privilege boundary.** The installer function runs in
+  `openshift-cluster-api-operator`, the runtime and migration functions in
+  `openshift-cluster-api` with Machine API objects staying in
+  `openshift-machine-api`, and the CRD Compatibility Operator in
+  `openshift-compatibility-requirements-operator` — all fixed in
+  [`pkg/controllers/common_consts.go:DefaultOperatorNamespace`]. Granting a user
+  rights in `openshift-cluster-api` for infrastructure management must never
+  imply rights in `openshift-cluster-api-operator`; runtime controllers are
+  scoped accordingly, with a cache restricted to the Cluster API namespace
+  [`cmd/capi-controllers/main.go:getDefaultCacheOptions`]. Namespacing also bounds
+  informer memory and is what lets a non-OCP Cluster API installation coexist in
+  other namespaces [docs/architecture.md](docs/architecture.md#why-every-component-is-namespaced).
+- **CAPI objects outside the Cluster API namespace are not ours.** No function
+  here creates, patches, annotates or deletes Cluster API objects outside
+  `openshift-cluster-api`: OpenShift-generated `CompatibilityRequirement` objects
+  confine object validation and pruning with a `kubernetes.io/metadata.name`
+  selector [`pkg/controllers/installer/compatibility.go:buildCompatibilityRequirement`],
+  and the runtime and migration managers cache only their own namespace
+  [`cmd/capi-controllers/main.go:getDefaultCacheOptions`]. A pre-existing Cluster
+  API workload that manages other clusters keeps running untouched in its own
+  namespaces; OpenShift-managed CAPI self-manages this cluster only, and migrating
+  a pre-existing installation to it is never a goal
+  [docs/architecture.md](docs/architecture.md#coexistence-different-jobs-not-a-migration-path).
+- **An unmanaged CRD stays the administrator's.** A CRD listed in
+  `ClusterAPI.spec.unmanagedCustomResourceDefinitions` is never applied, patched
+  or torn down by the installer; instead a `CompatibilityRequirement` freezes the
+  schema OpenShift expects and denies changes that would break it
+  [`pkg/controllers/installer/boxcutter.go:transformComponentObjects`,
+  `pkg/controllers/installer/compatibility.go:buildCompatibilityRequirement`].
+  The administrator may move such a CRD to a newer version as long as it stays
+  compatible, and owns its conversion webhooks — the operator never applies the
+  CRD object, so it never manages them.
 - The operator starts on a cluster with no non-default feature gates enabled:
   gates only select which controllers are registered and which payload objects
   CVO applies, and a disabled gate is handled as "nothing to do" rather than as
@@ -266,10 +324,6 @@ make build && ./bin/capi-controllers
 - Leader election identity is derived from the manager name
   (`<managerName>-leader`), so two binaries must never share a manager name
   (`pkg/commoncmdoptions/commonoptions.go:InitOperatorConfig`).
-- Cluster API objects created by this operator live in the namespaces fixed by
-  `pkg/controllers/common_consts.go` (`DefaultCAPINamespace`,
-  `DefaultMAPINamespace`, `DefaultOperatorNamespace`); Machine API objects stay
-  in the openshift machine namespace.
 - `status.authoritativeAPI` has exactly one authoritative side per machine or
   machine set; synchronization controllers only mirror from the authoritative
   side (`pkg/controllers/synccommon/migratestatus.go:ApplyAuthoritativeAPI`).
